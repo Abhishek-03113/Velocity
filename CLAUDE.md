@@ -90,7 +90,8 @@ Velocity/
 - **Empty-note cleanup** — `lib/emptyNoteCleanup.ts` holds the policy and runner. Empty = untitled, blank content, no whiteboard. Inactive = not in a tab or tile, not dirty, older than 30 s. The 5 most recently used are kept. Deletes use the guarded `DELETE ?only_if_empty=1`
 - **Plugins** — `plugins/registry.ts` is the one additive list; `plugins/host.ts` activates enabled plugins and feeds their commands (palette section "Plugins", global keys, shortcuts sheet), palette prompts, quick-open URL handlers and sidebar note badges (`noteBadgeFor`) to the core. Settings → Plugins toggles them (`store/pluginStore.ts`, `velocity.plugins.v1`). Core files never import a specific plugin. First plugin: **Blog Reader** (`plugins/blogReader/`, Readability + DOM→Markdown, lazy-loaded). Second: **Herdr** (`plugins/herdr/`): shares the open note with a coding agent running in herdr and shows every conversation on the **Agents board** (a plugin panel: Shared → Working → Blockers → Completed, from herdr's state), with each turn's summary and "Add summary to note". Third: **LaTeX** (`plugins/latex/`): a live preview **tile** beside a LaTeX note (`render.ts`, a forgiving LaTeX→HTML renderer with KaTeX, lazy-loaded), PDF compile on the server with clickable TeX errors, `.tex` / PDF export (print fallback without a TeX engine), LaTeX syntax for `\documentclass` notes, TeX badges. Fourth: **Books** (`plugins/books/`): EPUB and PDF reading. A **Bookshelf** workspace view opened from the Books folder (`views` + `folderAction`: note-less `view` tiles) with covers, sort / filter / search and drag-and-drop import, a lazy **Reader** tile (epub.js / pdf.js, sandboxed EPUB iframe incl. the page-turn snapshot, local-first position sync). Reader v2 (`reader-ui/*`, `paper.ts`, `annotations.ts`, `highlights.ts`, `highlightsNote.ts`): paged (Curl / Slide / Fade / None, tap zones, swipe, keys) or continuous scroll for EPUB and PDF, a **Paper** theme derived from the active Velocity theme, a **Visual Options** sheet, a selection toolbar (4 styles × 5 colours, note, quote), bookmarks, a Contents / Bookmarks / Highlights drawer, exact reopen on the first visible text, per-book annotations in SQLite (highlights in 9 styles incl. wavy, hand-drawn sketch, curly, double, dotted and dashed; bookmarks; quotes from Quote in Notes; the drawer reads them and the highlights note is only written when the user opens it), per-book reader settings on the book row (`plugin_books.settings`, `bookSettings.ts`), mouse-wheel paging in Pages mode, a warm reusable page-turn ghost and neighbour-chapter prefetch, a per-book **`<Book> — Highlights`** note (marker `<!-- velocity-book-highlights:<id> -->`) whose `velocity://book/<id>?at=<locator>` links open the reader at that place through the plugin `linkHandler` (Read mode click, editor Ctrl/⌘+click), a per-book note marked `<!-- velocity-book:<id> -->` that takes **Quote in Notes**, and notes-list badges. Plugins can also open palette pick lists (`ctx.pick`), panels (`ctx.panel`), workspace tiles (`tiles` views + `ctx.tiles`; tile content `{ kind: 'plugin', pluginId, view, noteId }`, so they persist, follow note remaps and close with their note), an editor mode for matching notes (`editorMode`, replaces Markdown via a CodeMirror compartment), stream SSE with headers (`ctx.api.stream`), hand the user a file (`ctx.files.download`) and export a note's whiteboard as PNG (`ctx.boards.exportPng`). Authoring guide: `docs/plugins.md`
 - **Browser-only mode** — `VITE_APP_ENV=production` (build time, `lib/runtime.ts` `BROWSER_ONLY`) removes the server: `lib/transport.ts` routes every `/api` call to the in-browser backend in `lib/local/` (a `localStorage` database, one key per note, lz-string compressed; Settings → Storage has usage and JSON backup/restore). Server-only plugins (`requiresServer`, e.g. Blog Reader) never activate, and the search index is not persisted (rebuilt from the local DB on idle). Deployed via `vercel.json` from the `deploy/vercel` branch. Without the variable behaviour is unchanged (Docker builds are production builds too, so never key off `import.meta.env.PROD`). E2E: `client/e2e-local`, CI only.
-- **Command registry** — `lib/commands.ts` is the single source of truth for shortcuts, the command palette, the shortcuts sheet and tooltips. One capture-phase key handler lives in `hooks/useGlobalShortcuts.ts`
+- **Command registry** — `lib/commands.ts` is the single source of truth for shortcuts, the command palette, the shortcuts sheet and tooltips. One capture-phase key handler lives in `hooks/useGlobalShortcuts.ts` With `>` and nothing else typed, the palette lists Recent commands (`lib/recentCommands.ts`, `velocity.commands.recent.v1`) and up to 3 context Suggestions before "Show all N commands"
+- **Motion** — `lib/motion.ts` is the one place for durations (tiers hot / warm / cool / rare by frequency of use, clamped to 300 ms), easings (`EASE`, mirrored by `--ease-*` tokens), rubber banding, pointer origins, reversible WAAPI entrances, FLIP lists and `[data-press]` press feedback. `reducedMotion()` honours the OS and Settings → "Reduce interface motion" (`prefs.reduceMotion`, `<html data-reduce-motion>`). Menus grow from the click, sheets and alerts from the pressed button (`hooks/useOverlayMotion.ts`) and reverse on close; tile swaps get anticipation, arcs, a landing squash and title follow-through inside the FLIP pass; deletes animate out; the status bar ends saves on a clear "Saved" / "All changes saved" moment (`DirtyDot`). Transform and opacity only. Guide: `docs/motion.md`
 
 The entire UX interaction loop is client-side. Writes to the backend are **async and debounced** by the auto-save worker (`lib/syncEngine.ts`). It tracks a revision per note and keeps a single request in flight. It debounces for 800 ms with a 5 s max-wait and sends only the changed fields. It flushes on tab close and on `pagehide`, and retries with exponential back-off up to 3 attempts. After that the note is parked as "offline" and retried when the browser comes back online, the window regains focus, or the user presses ⌘S.
 
@@ -279,11 +280,12 @@ Track feature development status here. Update each item as work is completed.
 - [x] Resizable sidebar columns (drag the folders / notes edge; double-click resets; arrow keys; `prefs.foldersWidth` / `notesWidth`)
 - [x] CSS Modules applied to all components (global CSS limited to tokens + app reset/base styles)
 - [x] Responsive layout
+- [x] Motion system (`lib/motion.ts`): origin-aware reversible menus and sheets, rubber banding, cancellable presses and bigger tab targets, save-state peak-end, tile arcs/squash/follow-through, palette Recent / Suggested, delete motion, Reduce interface motion setting
 
 ### Quality & Reliability
 - [x] API response envelope (`{ success, data?, error? }`) on all routes
 - [x] Input validation on all API routes (Zod)
-- [x] Unit tests: auto-save worker (dirty flag, revisions, retry queue), tiling engine, command registry
+- [x] Unit tests: auto-save worker (dirty flag, revisions, retry queue), tiling engine, command registry, motion helpers, recent commands
 - [x] Integration tests: API routes (paste CRUD, group CRUD), whiteboards, empty-note cleanup + Markdown export worker
 - [x] E2E tests: paste creation, search, group assignment, tiling, offline sync (Playwright)
 
@@ -298,30 +300,30 @@ Remaining intentionally incomplete areas are tracked above: rich text mode is no
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **Velocity** (383 symbols, 623 relationships, 29 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **Velocity** (7511 symbols, 21393 relationships, 655 execution flows).
 
-> Index stale? Run `node .gitnexus/run.cjs analyze` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? `npx gitnexus analyze` (npm 11 crash → `npm i -g gitnexus`; #1939).
+> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
 ## Always Do
 
-- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
-- **MUST run `detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows. For regression review, compare against the default branch: `detect_changes({scope: "compare", base_ref: "main"})`.
-- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
-- When exploring unfamiliar code, use `query({search_query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
-- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `context({name: "symbolName"})`.
+- **MUST run impact before editing.** Use `impact({target: "symbolName", direction: "upstream"})` or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`; report callers, processes, and risk. Never substitute grep for graph analysis.
+- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
+- MUST warn on HIGH/CRITICAL `risk` pre-edit; never use `riskSharedAxes` to waive a HIGH/CRITICAL `risk` warning. Compare File/symbol: MCP File omits axes; Graph-RAG expands File.
+- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
+- **MUST use `query({search_query: "concept"})` for concepts/flows, `context({name: "symbolName"})` for a named symbol, or `impact` for blast radius, on read-only callers, dependencies, imports, or execution flow.** Graph first; text search only for empty/`UNKNOWN`/literals.
 - For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
 
 ## Never Do
 
-- NEVER edit a function, class, or method without first running `impact` on it.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
+- NEVER edit a function, class, or method before MCP/CLI impact analysis.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
 - NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
-- NEVER commit changes without running `detect_changes()` to check affected scope.
+- NEVER commit before MCP/CLI graph change analysis.
 
 ## Resources
 
 | Resource | Use for |
-|----------|---------|
+| --- | --- |
 | `gitnexus://repo/Velocity/context` | Codebase overview, check index freshness |
 | `gitnexus://repo/Velocity/clusters` | All functional areas |
 | `gitnexus://repo/Velocity/processes` | All execution flows |
@@ -330,12 +332,12 @@ This project is indexed by GitNexus as **Velocity** (383 symbols, 623 relationsh
 ## CLI
 
 | Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+| --- | --- |
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
