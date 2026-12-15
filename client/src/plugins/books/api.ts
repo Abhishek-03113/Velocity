@@ -1,6 +1,13 @@
 /** Typed client for /api/plugins/books. Upload goes through XHR for progress; the rest is fetch. */
 import { apiBaseUrl } from '../../lib/api'
+import { BROWSER_ONLY } from '../../lib/runtime'
 import type { Book, BookStatus } from './types'
+
+/**
+ * Browser-only build: books live in IndexedDB (./local.ts), loaded on first use. Server builds
+ * tree-shake this out, exactly like lib/transport.ts does for the core API.
+ */
+const local = () => import('./local')
 
 const ROOT = '/api/plugins/books'
 
@@ -53,6 +60,15 @@ function parseEnvelope<T>(text: string): Envelope<T> | null {
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (BROWSER_ONLY) {
+    const m = await local()
+    try {
+      return (await m.handleLocalBooks(path, init)) as T
+    } catch (err) {
+      if (err instanceof m.LocalBooksError) throw new BooksApiError(err.message, err.status)
+      throw new BooksApiError(err instanceof Error ? err.message : 'Browser storage failed', 500)
+    }
+  }
   let res: Response
   try {
     res = await fetch(`${apiBaseUrl()}${ROOT}${path}`, init)
@@ -95,8 +111,11 @@ export async function deleteBook(id: number): Promise<void> {
   await request<unknown>(`/${id}`, { method: 'DELETE' })
 }
 
-export const bookFileUrl = (book: Pick<Book, 'file_url'>) => `${apiBaseUrl()}${book.file_url}`
-export const coverSrc = (book: Pick<Book, 'cover_url'>) => (book.cover_url ? `${apiBaseUrl()}${book.cover_url}` : null)
+/** Server paths are relative ('/api/...'); the browser-only build hands out blob: and data: URLs as they are. */
+const absolute = (url: string) => (url.startsWith('/') ? `${apiBaseUrl()}${url}` : url)
+
+export const bookFileUrl = (book: Pick<Book, 'file_url'>) => absolute(book.file_url)
+export const coverSrc = (book: Pick<Book, 'cover_url'>) => (book.cover_url ? absolute(book.cover_url) : null)
 
 export interface UploadResult {
   book: Book
@@ -105,6 +124,16 @@ export interface UploadResult {
 
 /** Upload a file as a raw body with progress (0..1). Rejects with a BooksApiError carrying a user-facing message. */
 export function uploadBook(file: File, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<UploadResult> {
+  if (BROWSER_ONLY) {
+    return local().then((m) =>
+      m.uploadLocalBook(file, onProgress, signal).catch((err: unknown) => {
+        if (err instanceof m.LocalBooksError) {
+          throw new BooksApiError(err.status === 0 ? 'Cancelled' : err.status === 413 || err.status === 415 ? uploadErrorMessage(err.status) : err.message, err.status)
+        }
+        throw new BooksApiError(err instanceof Error ? err.message : 'Couldn’t store the book in this browser', 500)
+      }),
+    )
+  }
   return new Promise<UploadResult>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     const fail = (status: number, message?: string | null) => reject(new BooksApiError(uploadErrorMessage(status, message), status))
@@ -170,9 +199,10 @@ async function coverDataUrl(blob: Blob): Promise<string> {
   }
 }
 
-/** Store a cover through the core assets route. Returns '/api/assets/<id>'. */
+/** Store a cover through the core assets route. Returns '/api/assets/<id>' (browser-only build: the data URL itself, kept on the book row). */
 export async function uploadCover(blob: Blob): Promise<string> {
   const data_url = await coverDataUrl(blob)
+  if (BROWSER_ONLY) return data_url
   let res: Response
   try {
     res = await fetch(`${apiBaseUrl()}/api/assets`, {

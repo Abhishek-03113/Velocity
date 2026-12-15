@@ -32,7 +32,6 @@ const plugin: VelocityPlugin = {
     description: 'Read EPUB and PDF books beside your notes, with a bookshelf in the Books folder.',
     icon: 'books.vertical',
     version: '1.0.0',
-    requiresServer: true,
   },
   settings: [
     { key: 'folder', type: 'text', label: 'Books folder', hint: 'The folder that holds your book notes and offers the Bookshelf.', default: 'Books', placeholder: 'Books' },
