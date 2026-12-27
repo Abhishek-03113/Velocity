@@ -21,6 +21,10 @@ bun run install:all
 # Start both client and server in development (concurrently)
 bun run dev
 
+# Desktop app (Tauri; needs Rust) — see docs/desktop.md
+bun run dev:desktop
+bun run build:desktop
+
 # Start only the server
 bun run dev:server
 
@@ -68,6 +72,7 @@ Velocity/
 │       ├── components/   # UI components
 │       ├── store/        # Zustand state slices
 │       └── lib/          # API client, utilities
+├── desktop/         # Tauri shell + sidecar build
 ├── server/          # Hono + Bun backend
 │   ├── index.ts
 │   ├── routes/
@@ -105,6 +110,7 @@ The entire UX interaction loop is client-side. Writes to the backend are **async
 - **Herdr connector** — `server/plugins/herdr/`: a client of herdr's local socket (`socket.ts`, NDJSON, method allow-list), off until `HERDR_CONNECTOR_TOKEN` is set (every route then needs `Authorization: Bearer`). `service.ts` sends with `agent.prompt` + wait, tracks Needs you, recovers open turns after a restart and polls `agent.list` while anyone watches. Each send asks for a `<velocity-summary id>` block, read back whole from Claude Code's transcript or the agent's screen (`summary.ts`, `transcript.ts`); only fingerprints of sent paragraphs and the summary are stored (`plugin_herdr_conversations`, `plugin_herdr_turns`). Embedded images and the whiteboard are written to `<agent cwd>/.velocity/attachments/<turn>/` (`attachments.ts`)
 - **LaTeX compile** — `server/plugins/latex/`: `POST /api/plugins/latex/compile` runs a TeX engine installed on the host (latexmk, pdflatex, xelatex, lualatex or tectonic; `LATEX_ENGINE`, `LATEX_BIN_DIR`) in a throwaway temp folder: shell escape off, kpathsea `openin_any`/`openout_any=p`, latexmk `-norc`, Tectonic `--untrusted`, `LATEX_TIMEOUT_MS` (30 s, kills the process group), 2 MB source / `LATEX_MAX_PDF_BYTES` caps, `LATEX_MAX_CONCURRENT` runs. TeX errors come back as `issues` with lines (`log.ts`), not as HTTP errors. `LATEX_COMPILE=off` disables it. Nothing is stored
 - **Empty-note sweep** — `workers/emptyNoteCleanup.ts` runs at startup and hourly, never touches notes edited in the last 10 minutes, and is disabled with `EMPTY_NOTE_CLEANUP=off`. `DELETE /api/pastes/:id?only_if_empty=1` returns 409 if the note gained content
+- **Desktop app** — `desktop/` is a Tauri 2 shell around the same client and server. `server/desktop.ts` (compiled with `bun build --compile`) runs as a sidecar on a random loopback port under a per-launch token path; `src-tauri/src/sidecar.rs` starts, restarts and stops it. The client learns the address from `window.__VELOCITY_DESKTOP__` (`lib/desktop.ts`), so build every API or media URL with `apiBaseUrl()` / `resolveMediaUrl()`, hand files over with `lib/saveFile.ts`, and flush unsaved work on `pagehide`. Never point the desktop `DOCS_DIR` at `~/velocity_docs`: the exporter deletes files of notes it doesn't know. Guide: `docs/desktop.md`
 
 ### Database Schema
 
@@ -187,6 +193,8 @@ Track feature development status here. Update each item as work is completed.
 - [x] `.env` / `.env.example` configuration
 - [x] Docker Compose setup (client + server + nginx proxy)
 - [x] Makefile (`up`, `down`, `restart`)
+- [x] Desktop app (Tauri 2 shell, Bun server sidecar, save on close, CI builds for macOS / Windows / Linux)
+- [ ] Desktop: signed builds and automatic updates
 - [x] Database schema migration (groups + pastes tables)
 - [x] API routes: pastes CRUD (`/api/pastes`)
 - [x] API routes: groups CRUD (`/api/groups`)

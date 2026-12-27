@@ -1,0 +1,84 @@
+name: Desktop
+
+# Builds the Tauri app on every system it ships for. Slow, so only when something it bundles changes.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+  pull_request:
+    paths:
+      - desktop/**
+      - server/**
+      - client/package.json
+      - client/bun.lock
+      - client/vite.config.ts
+      - client/src/lib/desktop.ts
+      - client/src/lib/saveFile.ts
+      - .github/workflows/desktop.yml
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64, os: ubuntu-22.04 }
+          - { name: macOS Apple silicon, os: macos-14 }
+          - { name: macOS Intel, os: macos-14, target: x86_64-apple-darwin }
+          - { name: Windows x64, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf webkit2gtk-driver xvfb dbus-x11 openbox wmctrl
+          cargo install tauri-driver --locked
+      - run: bun install --frozen-lockfile --cwd client
+      - run: bun install --frozen-lockfile --cwd server
+      - run: bun install --frozen-lockfile --cwd desktop
+      - name: Build
+        working-directory: desktop
+        run: bun run build ${{ matrix.target && format('--target {0}', matrix.target) }}
+      - name: Rust tests
+        working-directory: desktop/src-tauri
+        run: cargo test --locked ${{ matrix.target && format('--target {0}', matrix.target) }}
+      - name: Smoke test the built app
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        # The AppImage too: its programs sit in a mounted image, so paths resolve differently.
+        run: |
+          xvfb-run -a dbus-run-session bun run test:smoke
+          xvfb-run -a dbus-run-session bun run test:smoke src-tauri/target/release/bundle/appimage/*.AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          SMOKE_SHOTS_DIR: ${{ github.workspace }}/smoke-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocity-${{ matrix.name }}
+          path: |
+            desktop/src-tauri/target/**/release/bundle/**/*.dmg
+            desktop/src-tauri/target/**/release/bundle/**/*.deb
+            desktop/src-tauri/target/**/release/bundle/**/*.rpm
+            desktop/src-tauri/target/**/release/bundle/**/*.AppImage
+            desktop/src-tauri/target/**/release/bundle/**/*-setup.exe
+            smoke-shots/
+          if-no-files-found: ignore
+          retention-days: 14

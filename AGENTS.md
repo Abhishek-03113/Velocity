@@ -21,6 +21,10 @@ bun run install:all
 # Start both client and server in development (concurrently)
 bun run dev
 
+# Desktop app (Tauri; needs Rust) — see docs/desktop.md
+bun run dev:desktop
+bun run build:desktop
+
 # Start only the server
 bun run dev:server
 
@@ -62,6 +66,7 @@ Velocity/
 │       ├── components/   # UI components
 │       ├── store/        # Zustand state slices
 │       └── lib/          # API client, utilities
+├── desktop/         # Tauri shell + sidecar build
 ├── server/          # Hono + Bun backend
 │   ├── index.ts
 │   ├── routes/
@@ -93,6 +98,7 @@ The entire UX interaction loop is client-side. Writes to the backend are **async
 - The server is a **persistence layer only** — no business logic in the critical path
 - **Whiteboard routes** — `GET/PUT/DELETE /api/pastes/:id/whiteboard`, 10 MB cap (413). `GET /api/pastes` rows include `has_whiteboard`, `is_empty` and `content_length`
 - **Empty-note sweep** — `workers/emptyNoteCleanup.ts` runs at startup and hourly, never touches notes edited in the last 10 minutes, and is disabled with `EMPTY_NOTE_CLEANUP=off`. `DELETE /api/pastes/:id?only_if_empty=1` returns 409 if the note gained content
+- **Desktop app** — `desktop/` is a Tauri 2 shell around the same client and server. `server/desktop.ts` (compiled with `bun build --compile`) runs as a sidecar on a random loopback port under a per-launch token path; `src-tauri/src/sidecar.rs` starts, restarts and stops it. The client learns the address from `window.__VELOCITY_DESKTOP__` (`lib/desktop.ts`), so build every API or media URL with `apiBaseUrl()` / `resolveMediaUrl()`, hand files over with `lib/saveFile.ts`, and flush unsaved work on `pagehide`. Never point the desktop `DOCS_DIR` at `~/velocity_docs`: the exporter deletes files of notes it doesn't know. Guide: `docs/desktop.md`
 
 ### Database Schema
 
@@ -168,6 +174,8 @@ Track feature development status here. Update each item as work is completed.
 - [x] `.env` / `.env.example` configuration
 - [x] Docker Compose setup (client + server + nginx proxy)
 - [x] Makefile (`up`, `down`, `restart`)
+- [x] Desktop app (Tauri 2 shell, Bun server sidecar, save on close, CI builds for macOS / Windows / Linux)
+- [ ] Desktop: signed builds and automatic updates
 - [x] Database schema migration (groups + pastes tables)
 - [x] API routes: pastes CRUD (`/api/pastes`)
 - [x] API routes: groups CRUD (`/api/groups`)
