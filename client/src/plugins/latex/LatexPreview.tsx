@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
 import { Icon } from '../../components/Icon'
 import { Segmented } from '../../components/ui/Segmented'
 import { ToolbarButton } from '../../components/ui/ToolbarButton'
+import { desktopConfig } from '../../lib/desktop'
 import { renderMath } from './math'
 import { ensurePreviewStyles } from './paper'
 import { renderLatex } from './render'
@@ -167,11 +168,18 @@ function PdfPane({ noteId, actions, compilable }: { noteId: number; actions: Lat
         // Without a built-in PDF viewer an iframe would download the file on every compile.
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>
-            {compile.status === 'compiling' ? 'Compiling…' : 'Compiled — this browser can’t show PDFs inline'}
+            {compile.status === 'compiling' ? 'Compiling…' : 'Compiled — PDFs can’t be shown inline here'}
           </p>
-          <a className={styles.primary} href={compile.pdfUrl} target="_blank" rel="noopener noreferrer">
-            Open PDF
-          </a>
+          {desktopConfig() ? (
+            // The desktop app has no browser tab to open the PDF in.
+            <button type="button" className={styles.primary} onClick={() => actions.exportPdf(noteId)}>
+              Save PDF
+            </button>
+          ) : (
+            <a className={styles.primary} href={compile.pdfUrl} target="_blank" rel="noopener noreferrer">
+              Open PDF
+            </a>
+          )}
         </div>
       ) : (
         <div className={styles.empty}>

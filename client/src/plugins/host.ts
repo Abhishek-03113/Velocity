@@ -7,6 +7,7 @@ import type { Extension } from '@codemirror/state'
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api } from '../lib/api'
+import { saveFile } from '../lib/saveFile'
 import { getEditor } from '../lib/editorRegistry'
 import { displayTitle } from '../lib/noteMeta'
 import type { Command } from '../lib/commands'
@@ -43,22 +44,6 @@ export const usePluginsVersion = create<{ version: number }>(() => ({ version: 0
 
 function bumpPlugins() {
   usePluginsVersion.setState((s) => ({ version: s.version + 1 }))
-}
-
-/** Save a file through a temporary object URL (there is no other way to hand the user a file). */
-function downloadFile(filename: string, data: Blob | string, mime = 'application/octet-stream') {
-  const blob = typeof data === 'string' ? new Blob([data], { type: mime }) : data
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.rel = 'noopener'
-  a.style.display = 'none'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  // Revoke later: some browsers start the download asynchronously.
-  setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
 function storageKey(id: string) {
@@ -277,7 +262,7 @@ export function createContext(id: string): PluginContext {
     },
     tiles,
     folders,
-    files: { download: downloadFile },
+    files: { download: saveFile },
     refreshBadges: bumpBadges,
   }
 }

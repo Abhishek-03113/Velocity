@@ -360,7 +360,7 @@ export function createLibrary(ctx: PluginContext): BooksLibrary {
       try {
         const res = await fetch(bookFileUrl(book))
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        ctx.files.download(book.file_name, await res.blob())
+        await ctx.files.download(book.file_name, await res.blob())
       } catch (err) {
         fail('download failed', err)
         ctx.flash('Couldn’t download the book')
