@@ -90,6 +90,8 @@ test('dragging a note shows the drop preview where the tile will land, and the d
   const preview = page.locator('[data-drop-preview="split"]')
   await expect(preview).toBeVisible()
   await expect(preview).toContainText('Split right')
+  // The preview slides to its place: measure it once it has arrived.
+  await preview.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined))
   const shown = (await preview.boundingBox())!
   await page.mouse.up()
   await expect(page.locator('[data-drop-preview]')).toHaveCount(0)

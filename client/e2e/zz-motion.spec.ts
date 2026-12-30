@@ -96,6 +96,7 @@ test('the palette offers recent and suggested commands before the full list', as
 
 test('a deleted note leaves and the list closes the gap', async ({ page }) => {
   await open(page)
+  await expect(noteRows(page).filter({ hasText: 'Motion Charlie' })).toHaveCount(1)
   const before = await noteRows(page).count()
   await noteRows(page).filter({ hasText: 'Motion Charlie' }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Delete Note…' }).click()

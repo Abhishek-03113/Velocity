@@ -261,7 +261,8 @@ test('open a blog post beside my notes, read it, edit it, dedupe it', async ({ p
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+Shift+KeyP')
   await expect(cmd).toBeVisible()
-  // Unfiltered, plugin commands are grouped under a "Plugins" section header.
+  // In the full list, plugin commands are grouped under a "Plugins" section header.
+  await cmd.getByRole('option', { name: /Show all \d+ commands/ }).click()
   const header = cmd.getByText('Plugins', { exact: true }).first()
   await header.scrollIntoViewIfNeeded()
   await expect(header).toBeVisible()
