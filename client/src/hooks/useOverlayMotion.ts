@@ -1,5 +1,14 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { EASE, animate, flipFrom, recentPointer, reducedMotion, reversible, type Reversible } from '../lib/motion'
+
+/** Panels playing their exit: they still count as open until it ends. */
+const exits = new Set<() => void>()
+
+/** Complete every running exit now, so a shortcut pressed right after Escape isn't swallowed by a panel that is leaving. */
+export function finishExits(): void {
+  if (exits.size > 0) flushSync(() => exits.forEach((finish) => finish()))
+}
 
 /**
  * Entrance and exit for a modal panel (sheet, alert):
@@ -64,7 +73,11 @@ export function useOverlayMotion(
         animate(bd, [{ opacity: from }, { opacity: 0 }], { duration: 180, easing: EASE.inOut, fill: 'forwards' })
         bd.style.pointerEvents = 'none'
       }
-      m.reverse(done, 1.4)
+      const finish = () => {
+        if (exits.delete(finish)) done()
+      }
+      exits.add(finish)
+      m.reverse(finish, 1.4)
     },
     [backdrop],
   )
