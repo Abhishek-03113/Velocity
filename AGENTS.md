@@ -158,6 +158,7 @@ Defined in `client/src/lib/commands.ts`. `Mod` is ⌘ on macOS and Ctrl elsewher
 | Split tile / right / down | `Mod+\` / `Ctrl+Alt+\` / `Ctrl+Alt+-` |
 | Focus / swap tiles | `Ctrl+Alt+Arrows` / `Ctrl+Alt+Shift+Arrows` |
 | Zoom / close tile | `Ctrl+Alt+Enter` / `Ctrl+Alt+Q` |
+| Books reader: immersive mode, hides the app's own bars (plugin) | `F` (reader focused) / `Ctrl+Alt+F` |
 | Multi-cursor | `Alt + Click` (CodeMirror 6 native) |
 
 ---

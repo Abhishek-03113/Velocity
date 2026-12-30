@@ -56,10 +56,10 @@ describe('paperColors', () => {
 })
 
 describe('grain and highlights', () => {
-  it('builds one background-image: a vignette over an feTurbulence data URI', () => {
+  it('builds one background-image: an even feTurbulence grain, with no darker edges', () => {
     for (const dark of [false, true]) {
       const image = paperBackgroundImage(dark)
-      expect(image.startsWith('radial-gradient(')).toBe(true)
+      expect(image).not.toContain('gradient')
       const svg = decodeURIComponent(/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(image)![1])
       expect(svg).toContain("baseFrequency='0.9'")
       expect(svg).toContain("numOctaves='2'")

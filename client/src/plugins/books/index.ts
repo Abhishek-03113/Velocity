@@ -1,6 +1,9 @@
 import { createElement, lazy, Suspense } from 'react'
 import { useEditorStore } from '../../store/editorStore'
 import { useGroupStore } from '../../store/groupStore'
+import { findLeaf } from '../../lib/tiling'
+import { useLayoutStore } from '../../store/layoutStore'
+import { useUiStore } from '../../store/uiStore'
 import type { NoteBadge, PluginContext, VelocityPlugin } from '../types'
 import { bindAnnotationSync, resetAnnotations } from './annotations'
 import { createReaderHost } from './host'
@@ -14,7 +17,7 @@ import { parseBookLink, type Book } from './types'
 const Bookshelf = lazy(() => import('./Bookshelf'))
 
 // Ctrl+Alt+(Shift+)L is taken by the built-in vim-style tile focus / swap, and built-in keys win over plugin keys.
-const KEYS = { shelf: 'Ctrl+Alt+KeyO', add: 'Ctrl+Alt+Shift+KeyO' } as const
+const KEYS = { shelf: 'Ctrl+Alt+KeyO', add: 'Ctrl+Alt+Shift+KeyO', immersive: 'Ctrl+Alt+KeyF' } as const
 const ACCEPT = '.epub,.pdf,application/epub+zip,application/pdf'
 
 /** The notes-list badge for a book: format while unread, percent while reading, Finished when done. */
@@ -23,6 +26,13 @@ export function badgeFor(book: Book, open: () => void): NoteBadge {
   if (book.status === 'finished') return { ...base, label: 'Finished', tone: 'green' }
   if (book.status === 'reading') return { ...base, label: `${Math.min(99, Math.max(1, Math.round(book.progress * 100)))}%`, tone: 'blue' }
   return { ...base, label: book.format.toUpperCase(), tone: 'purple' }
+}
+
+/** The focused tile's id when it is a book reader. */
+function focusedReader(): string | null {
+  const { root, focusedId } = useLayoutStore.getState()
+  const content = findLeaf(root, focusedId)?.content
+  return content?.kind === 'plugin' && content.pluginId === 'books' && content.view === READER_VIEW ? focusedId : null
 }
 
 const plugin: VelocityPlugin = {
@@ -175,6 +185,18 @@ const plugin: VelocityPlugin = {
             const id = ctx.notes.current()
             const bookId = id == null ? undefined : bookIdForNote(id)
             if (bookId != null) library.openBook(bookId)
+          },
+        },
+        {
+          id: 'immersive',
+          title: 'Toggle Immersive Reading',
+          keys: [KEYS.immersive],
+          keywords: 'fullscreen full screen focus distraction free hide bars reader',
+          enabled: () => focusedReader() !== null,
+          run: () => {
+            const tileId = focusedReader()
+            const ui = useUiStore.getState()
+            ui.setImmersiveTile(ui.immersiveTileId === tileId ? null : tileId)
           },
         },
       ],

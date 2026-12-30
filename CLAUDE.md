@@ -174,6 +174,7 @@ Defined in `client/src/lib/commands.ts`. `Mod` is ⌘ on macOS and Ctrl elsewher
 | Blog Reader: mark as read / unread (plugin) | `Ctrl+Alt+Shift+B` |
 | Books: open Bookshelf / add books (plugin) | `Ctrl+Alt+O` / `Ctrl+Alt+Shift+O` |
 | Books reader: bookmark this page / highlight the selection (reader focused) | `B` / `H` |
+| Books reader: immersive mode, hides the app's own bars (plugin) | `F` (reader focused) / `Ctrl+Alt+F` |
 | Herdr: share note with agent / another agent (plugin) | `Ctrl+Alt+G` / `Ctrl+Alt+Shift+G` |
 | Herdr: Agents board (plugin) | `Ctrl+Alt+A` |
 | LaTeX: toggle live preview / compile to PDF (plugin) | `Ctrl+Alt+X` / `Ctrl+Alt+Shift+X` |

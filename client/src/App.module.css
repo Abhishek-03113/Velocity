@@ -16,6 +16,15 @@
   background: var(--bg-content);
 }
 
+/* Layout-neutral wrapper around the app's own bars. */
+.chrome {
+  display: contents;
+}
+
+.chromeHidden {
+  display: none;
+}
+
 .launch {
   display: grid;
   flex: 1;

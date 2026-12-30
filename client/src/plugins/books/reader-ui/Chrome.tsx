@@ -21,6 +21,7 @@ interface TopBarProps {
   menuOpen: boolean
   bookmarked: boolean
   canBookmark: boolean
+  immersive: boolean
   contentsRef: Ref<HTMLButtonElement>
   optionsRef: Ref<HTMLButtonElement>
   notesRef: Ref<HTMLButtonElement>
@@ -28,6 +29,7 @@ interface TopBarProps {
   onBookmark: () => void
   onOptions: () => void
   onNotes: () => void
+  onImmersive: () => void
 }
 
 export function TopBar(p: TopBarProps) {
@@ -78,6 +80,13 @@ export function TopBar(p: TopBarProps) {
           aria-haspopup="menu"
           aria-expanded={p.menuOpen}
           onClick={p.onNotes}
+        />
+        <ToolbarButton
+          size="small"
+          icon={p.immersive ? 'arrow.down.right.and.arrow.up.left' : 'arrow.up.left.and.arrow.down.right'}
+          label={p.immersive ? 'Exit Immersive Mode' : 'Immersive Mode'}
+          shortcut="F"
+          onClick={p.onImmersive}
         />
       </div>
     </header>

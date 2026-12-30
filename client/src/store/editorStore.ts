@@ -5,7 +5,8 @@ import { createSyncEngine, type SyncField, type SyncStatus } from '../lib/syncEn
 import { UNTITLED } from '../lib/noteMeta'
 import { welcomeNote } from '../lib/welcome'
 import type { Paste, CreatePastePayload, UpdatePastePayload } from '../types'
-import { focusedNoteId, markLayoutRestored, useLayoutStore, visibleNoteIds } from './layoutStore'
+import { focusedNoteId, isBlankLayout, markLayoutRestored, useLayoutStore, visibleNoteIds } from './layoutStore'
+import { findLeaf, leaves, tileNoteId } from '../lib/tiling'
 import { contentForNote, primaryLeafFor } from '../lib/noteViews'
 import type { SplitRequest } from './layoutStore'
 import { cachedContent, useSearchStore } from './searchStore'
@@ -46,8 +47,8 @@ interface EditorState {
   getOpenTabs: () => Paste[]
   /** Open a note in the workspace (reveals it in the focused tile). */
   setActiveId: (id: number, opts?: OpenOptions) => Promise<void>
-  /** Mark a note active without moving it between tiles (tile focus changes). */
-  activateNote: (id: number) => void
+  /** Mark a note active without moving it between tiles (tile focus changes). `openTab: false` leaves the tab bar alone. */
+  activateNote: (id: number, opts?: { openTab?: boolean }) => void
   ensureContent: (id: number) => Promise<void>
   addPaste: (groupId?: number | null, opts?: OpenOptions) => number
   closeTab: (id: number) => void
@@ -307,20 +308,29 @@ function nowStamp(): string {
   return new Date().toISOString()
 }
 
-/** After a tile change, make the focused tile's note the active one (or pick a tab). */
-function syncActiveFromLayout(get: () => EditorState, set: EditorSet, preferredFallback: number | null) {
-  const focused = focusedNoteId(useLayoutStore.getState())
+/**
+ * After tiles closed, make the focused tile's note the active one. A note is only brought on screen when that fills an
+ * empty tile: the Bookshelf or a whiteboard may stay open with no note beside it.
+ */
+function settleAfterClose(get: () => EditorState, set: EditorSet, preferredFallback: number | null) {
+  const { root, focusedId } = useLayoutStore.getState()
+  const focused = focusedNoteId({ root, focusedId })
   if (focused != null) {
     set({ activeId: focused })
     return
   }
   const { openTabIds } = get()
-  const fallback =
-    preferredFallback != null && openTabIds.includes(preferredFallback)
-      ? preferredFallback
-      : (openTabIds[openTabIds.length - 1] ?? null)
-  if (fallback != null) void get().setActiveId(fallback, { focus: false })
-  else set({ activeId: null })
+  if (findLeaf(root, focusedId)?.content.kind === 'empty') {
+    const fallback =
+      preferredFallback != null && openTabIds.includes(preferredFallback)
+        ? preferredFallback
+        : (openTabIds[openTabIds.length - 1] ?? null)
+    if (fallback != null) {
+      void get().setActiveId(fallback, { focus: false })
+      return
+    }
+  }
+  set({ activeId: visibleNoteIds(root)[0] ?? null })
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -379,20 +389,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const layout = useLayoutStore.getState()
     layout.restore((id) => valid.has(id))
     markLayoutRestored()
-    for (const id of visibleNoteIds(useLayoutStore.getState().root)) {
-      if (!openTabIds.includes(id)) openTabIds.push(id)
+    const { root, focusedId } = useLayoutStore.getState()
+    for (const l of leaves(root)) {
+      const id = tileNoteId(l.content)
+      // A whiteboard may be open without its note.
+      if (id != null && l.content.kind !== 'board' && !openTabIds.includes(id)) openTabIds.push(id)
     }
-    if (openTabIds.length === 0) openTabIds = [list[0]!.id]
-    const focused = focusedNoteId(useLayoutStore.getState())
-    const activeId =
-      focused ?? (saved.activeId != null && openTabIds.includes(saved.activeId) ? saved.activeId : openTabIds[0]!)
+    let activeId = focusedNoteId({ root, focusedId })
+    if (findLeaf(root, focusedId)?.content.kind === 'view') {
+      // The Bookshelf (or another view) was in front: bring it back without opening a note beside it.
+      activeId = visibleNoteIds(root)[0] ?? null
+      set({ openTabIds, activeId, loaded: true })
+    } else {
+      if (activeId == null) {
+        if (openTabIds.length === 0) openTabIds = [list[0]!.id]
+        activeId = saved.activeId != null && openTabIds.includes(saved.activeId) ? saved.activeId : openTabIds[0]!
+        useLayoutStore.getState().revealNote(activeId)
+      }
+      set({ openTabIds, activeId, loaded: true })
+    }
 
-    set({ openTabIds, activeId, loaded: true })
-    useLayoutStore.getState().revealNote(activeId)
-
-    await Promise.all(
-      [activeId, ...visibleNoteIds(useLayoutStore.getState().root)].map((id) => get().ensureContent(id)),
-    )
+    await Promise.all(visibleNoteIds(useLayoutStore.getState().root).map((id) => get().ensureContent(id)))
     persistTabs()
     void warmSearchIndex(list.map((p) => p.id))
   },
@@ -454,11 +471,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     await get().ensureContent(id)
   },
 
-  activateNote: (id) => {
-    if (get().activeId === id) return
+  activateNote: (id, opts = {}) => {
+    const openTab = opts.openTab !== false
+    if (get().activeId === id && (!openTab || get().openTabIds.includes(id))) return
     set((state) => ({
       activeId: id,
-      openTabIds: state.openTabIds.includes(id) ? state.openTabIds : [...state.openTabIds, id],
+      openTabIds: !openTab || state.openTabIds.includes(id) ? state.openTabIds : [...state.openTabIds, id],
     }))
     persistTabs()
     void get().ensureContent(id)
@@ -501,7 +519,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return tempId
   },
 
-  // Close a tab without deleting the paste — it remains in the sidebar.
+  // Close a tab without deleting the paste — it remains in the sidebar. A new note only appears when nothing else is open.
   closeTab: (id: number) => {
     // Flush, never cancel: closing right after typing must not lose the edit.
     void syncEngine.flush(id)
@@ -516,13 +534,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         editingTitleId: state.editingTitleId === id ? null : state.editingTitleId,
       }
     })
-    useLayoutStore.getState().dropNote(id)
+    useLayoutStore.getState().dropNote(id, { keepBoard: true })
 
-    if (get().openTabIds.length === 0) {
+    if (get().openTabIds.length === 0 && isBlankLayout(useLayoutStore.getState().root)) {
       get().addPaste()
       return
     }
-    syncActiveFromLayout(get, set, neighbourTab)
+    settleAfterClose(get, set, neighbourTab)
     persistTabs()
   },
 
@@ -560,12 +578,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     useLayoutStore.getState().dropNote(id)
     removeBoardScene(id)
 
-    if (get().openTabIds.length === 0) {
+    if (get().openTabIds.length === 0 && isBlankLayout(useLayoutStore.getState().root)) {
       const next = get().pastes[0]
       if (next) void get().setActiveId(next.id, { focus: false })
       else get().addPaste()
     } else {
-      syncActiveFromLayout(get, set, neighbourTab)
+      settleAfterClose(get, set, neighbourTab)
     }
 
     useSearchStore.getState().removePaste(id)

@@ -240,8 +240,11 @@ More: [dark](screenshots/books-v2/02-paper-dark-epub.jpg), [page curl](screensho
     `←` `→` `PageUp` `PageDown` `Space` / `Shift+Space` `Home` `End`. The top bar and the status line (chapter,
     `3 / 6` or `p. 12 of 300`, percent, a seekable progress track) fade after 3 s in Pages and return on a middle tap,
     a key press or the pointer near the top or bottom edge.
+  - **Immersive mode:** `F` in the reader, the expand button in its top bar, or `Ctrl+Alt+F` makes the book fill the
+    window: the sidebar, toolbar, tabs, status bar and other tiles are hidden, and the reader's own bars fade in Scroll
+    too. `Esc` or `F` leaves it, and so does opening or focusing something else. The browser's own full screen isn't used.
   - **Paper:** the default reader theme is a paper stock derived from the active Velocity theme (Apple, Catppuccin,
-    Gruvbox, Everforest, Nord, Solarized, light and dark) with a soft grain and vignette, so the page reads as paper in
+    Gruvbox, Everforest, Nord, Solarized, light and dark) with a soft, even grain, so the page reads as paper in
     every family and never as a white sheet in a dark one. **Auto** (plain app colours), **Light**, **Sepia** and
     **Dark** stay as fixed stocks. PDF pages are tinted to match (multiplied on light, inverted with a warm ink on dark).
   - **Visual Options** (the `Aa` button): Theme, Layout, Page turn, Font (Serif, Sans, Original), Size, Line spacing,

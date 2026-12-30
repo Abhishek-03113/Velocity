@@ -11,6 +11,7 @@ import Sidebar from './components/sidebar/Sidebar'
 import Workspace from './components/workspace/Workspace'
 import { startPlugins } from './plugins/host'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
+import { useImmersiveTile } from './hooks/useImmersiveTile'
 import { useEditorStore } from './store/editorStore'
 import { useGroupStore } from './store/groupStore'
 import { useUiStore } from './store/uiStore'
@@ -71,15 +72,23 @@ export default function App() {
   }, [loaded])
 
   useGlobalShortcuts()
+  // Hidden, not unmounted: the sidebar keeps its scroll position and the reader its page.
+  const chrome = useImmersiveTile() ? styles.chromeHidden : styles.chrome
 
   return (
     <div className={styles.app}>
-      <Sidebar />
+      <div className={chrome}>
+        <Sidebar />
+      </div>
       <main className={styles.main}>
-        <Toolbar />
-        <TabBar />
+        <div className={chrome}>
+          <Toolbar />
+          <TabBar />
+        </div>
         {loaded ? <Workspace /> : <LaunchState />}
-        <StatusBar />
+        <div className={chrome}>
+          <StatusBar />
+        </div>
       </main>
       <Suspense fallback={null}>
         {pluginPanelOpen && <PluginPanel />}

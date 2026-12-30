@@ -10,10 +10,11 @@ import { useGroupStore } from '../store/groupStore'
 import { focusedNoteId, useLayoutStore, type SplitRequest } from '../store/layoutStore'
 import { useUiStore } from '../store/uiStore'
 import { focusEditor, getEditor } from './editorRegistry'
-import { displayTitle } from './noteMeta'
+import { isBlankBody } from './emptyNoteCleanup'
+import { displayTitle, hasExplicitTitle } from './noteMeta'
 import { saveFile } from './saveFile'
 import { getThemeFamily, variantsFor, type Appearance } from './themes'
-import { findLeaf, leaves, tileNoteId, type Direction } from './tiling'
+import { boardLeafFor, findLeaf, leaves, noteLeafFor, tileNoteId, type Direction, type LayoutNode } from './tiling'
 import { contentForNote, primaryLeafFor } from './noteViews'
 
 const narrow = () => typeof window !== 'undefined' && window.innerWidth < 760
@@ -56,6 +57,12 @@ export function placeNoteInTile(tileId: string, noteId: number, opts: { raw?: bo
   void useEditorStore.getState().setActiveId(noteId, { raw })
 }
 
+/** An untouched note: no text and no title. Another view may take its tile, since there is nothing to keep beside it. */
+export function isBlankNote(id: number): boolean {
+  const paste = useEditorStore.getState().pastes.find((p) => p.id === id)
+  return paste != null && !hasExplicitTitle(paste.title) && isBlankBody(paste)
+}
+
 export function currentNoteId(): number | null {
   return focusedNoteId(useLayoutStore.getState()) ?? useEditorStore.getState().activeId
 }
@@ -69,7 +76,8 @@ export function focusTile(tileId: string, opts: { dom?: boolean } = {}) {
     if (opts.dom) document.querySelector<HTMLElement>(`[data-tile-id="${tileId}"] input`)?.focus()
     return
   }
-  useEditorStore.getState().activateNote(tile.content.noteId)
+  // A whiteboard has its own tab, so focusing it doesn't bring back its note's.
+  useEditorStore.getState().activateNote(tile.content.noteId, { openTab: tile.content.kind !== 'board' })
   if (opts.dom) {
     if (tile.content.kind === 'note' && tile.content.mode === 'edit') focusEditor(tile.content.noteId)
     else document.querySelector<HTMLElement>(`[data-tile-id="${tileId}"] [data-tile-body]`)?.focus()
@@ -111,7 +119,8 @@ export function closeTile(tileId?: string) {
     // Last tile: closing it means closing its note tab (a fresh one replaces it).
     const tile = findLeaf(layout.root, id)
     const noteId = tile ? tileNoteId(tile.content) : null
-    if (noteId != null) useEditorStore.getState().closeTab(noteId)
+    if (noteId != null && tile?.content.kind === 'board') hideBoard(layout.root, noteId)
+    else if (noteId != null) useEditorStore.getState().closeTab(noteId)
     else if (tile?.content.kind === 'view') layout.setContent(id, { kind: 'empty' })
     return
   }
@@ -131,7 +140,35 @@ export function toggleReadMode(tileId?: string) {
 export function toggleBoard() {
   const id = currentNoteId()
   if (id == null) return
-  useLayoutStore.getState().toggleBoard(id)
+  const layout = useLayoutStore.getState()
+  if (boardLeafFor(layout.root, id)) {
+    hideBoard(layout.root, id)
+    return
+  }
+  const content = { kind: 'board' as const, noteId: id }
+  const note = noteLeafFor(layout.root, id)
+  if (note && isBlankNote(id)) {
+    layout.setContent(note.id, content)
+    layout.focus(note.id)
+  } else {
+    layout.split('row', content, { targetId: note?.id })
+  }
+}
+
+/** Close a whiteboard. Its note comes back in its place when the note's tab is still open but has no tile. */
+function hideBoard(root: LayoutNode, noteId: number) {
+  const layout = useLayoutStore.getState()
+  const board = boardLeafFor(root, noteId)
+  if (!board) return
+  if (useEditorStore.getState().openTabIds.includes(noteId) && !primaryLeafFor(root, noteId)) {
+    layout.setContent(board.id, contentForNote(noteId))
+    focusTile(board.id, { dom: true })
+  } else if (leaves(root).length === 1) {
+    layout.setContent(board.id, { kind: 'empty' })
+  } else {
+    layout.close(board.id)
+    focusTile(useLayoutStore.getState().focusedId)
+  }
 }
 
 export function findInNote() {

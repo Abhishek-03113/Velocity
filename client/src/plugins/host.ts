@@ -11,7 +11,7 @@ import { saveFile } from '../lib/saveFile'
 import { getEditor } from '../lib/editorRegistry'
 import { displayTitle } from '../lib/noteMeta'
 import type { Command } from '../lib/commands'
-import { currentNoteId, focusTile, openNote } from '../lib/workspace'
+import { currentNoteId, focusTile, isBlankNote, openNote } from '../lib/workspace'
 import { setNoteViewResolver } from '../lib/noteViews'
 import { findLeaf, leaves, noteLeafFor, pluginLeafFor, viewLeafFor } from '../lib/tiling'
 import { useEditorStore } from '../store/editorStore'
@@ -161,6 +161,13 @@ function viewsFor(id: string): PluginContext['views'] {
     const focused = findLeaf(layout.root, layout.focusedId)
     if (focused?.content.kind === 'empty') {
       layout.setContent(focused.id, content)
+      return focused.id
+    }
+    if (focused?.content.kind === 'note' && isBlankNote(focused.content.noteId)) {
+      const { noteId } = focused.content
+      layout.setContent(focused.id, content)
+      // Like a browser's new-tab page, the untouched note makes way.
+      useEditorStore.getState().closeTab(noteId)
       return focused.id
     }
     return layout.split('row', content, { targetId: focused?.id, focus })
