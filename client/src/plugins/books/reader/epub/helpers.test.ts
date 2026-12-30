@@ -196,8 +196,9 @@ describe('swipeDirection and the wheel turner', () => {
     expect(w.push(50, 0, 300)).toBeNull()
     expect(w.push(-70, 0, 2000)).toBe('prev')
   })
-  it('ignores mostly vertical scrolling', () => {
-    expect(createWheelTurner().push(10, 80, 0)).toBeNull()
+  it('turns pages with a vertical mouse wheel too, down for next and up for previous', () => {
+    expect(createWheelTurner().push(10, 80, 0)).toBe('next')
+    expect(createWheelTurner().push(0, -80, 0)).toBe('prev')
   })
 })
 

@@ -53,7 +53,7 @@ describe('highlightsNoteContent', () => {
         '',
         '> \\# not a heading',
         '>',
-        '> 🩷 squiggly · [1%](velocity://book/12?at=epubcfi%28%2F6%2F2%29) · 19 Nov 2026',
+        '> 🩷 wavy · [1%](velocity://book/12?at=epubcfi%28%2F6%2F2%29) · 19 Nov 2026',
         '',
         '## The Moon and the Batteries',
         '',

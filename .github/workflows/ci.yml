@@ -14,7 +14,7 @@ concurrency:
 jobs:
   checks:
     name: Lint, typecheck, unit + API tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,8 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: each Playwright release only installs browsers on the Ubuntu versions it knows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
