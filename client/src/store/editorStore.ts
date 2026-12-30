@@ -636,7 +636,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ),
     }))
     markDirty(id, ['title'])
-    useSearchStore.getState().indexPaste({ id, title: next, content: paste.content ?? '' })
+    // A note renamed without being opened keeps the text the index has: search and the Books plugin rely on it.
+    const content = paste.content ?? cachedContent(id)
+    if (content != null) useSearchStore.getState().indexPaste({ id, title: next, content })
   },
 
   assignGroup: (id: number, groupId: number | null) => {
