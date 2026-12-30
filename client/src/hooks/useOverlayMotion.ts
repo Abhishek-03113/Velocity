@@ -26,12 +26,16 @@ export function useOverlayMotion(
 ): { requestClose: (done: () => void) => void; closing: () => boolean } {
   const motion = useRef<Reversible | null>(null)
   const isClosing = useRef(false)
+  const fade = useRef<Animation | null>(null)
 
   useLayoutEffect(() => {
     const el = panel.current
     if (!el || !key) return
     isClosing.current = false
     motion.current?.animation?.cancel()
+    // The next alert reuses the backdrop of one that may still be fading out: bring it back.
+    fade.current?.cancel()
+    if (backdrop.current) backdrop.current.style.pointerEvents = ''
     const origin = recentPointer()
     if (origin) {
       const rect = el.getBoundingClientRect()
@@ -56,7 +60,7 @@ export function useOverlayMotion(
         { duration: 200, easing: EASE.spring },
       )
     }
-  }, [panel, key])
+  }, [panel, backdrop, key])
 
   const requestClose = useCallback(
     (done: () => void) => {
@@ -70,7 +74,7 @@ export function useOverlayMotion(
       const bd = backdrop.current
       if (bd) {
         const from = getComputedStyle(bd).opacity
-        animate(bd, [{ opacity: from }, { opacity: 0 }], { duration: 180, easing: EASE.inOut, fill: 'forwards' })
+        fade.current = animate(bd, [{ opacity: from }, { opacity: 0 }], { duration: 180, easing: EASE.inOut, fill: 'forwards' })
         bd.style.pointerEvents = 'none'
       }
       const finish = () => {
