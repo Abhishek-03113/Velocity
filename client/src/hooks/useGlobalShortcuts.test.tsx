@@ -1,4 +1,4 @@
-import { act, createElement } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { Sheet } from '../components/overlays/Sheet'
@@ -16,7 +16,11 @@ function endlessAnimation() {
 function App() {
   useGlobalShortcuts()
   const open = useUiStore((s) => s.settingsOpen)
-  return open ? createElement(Sheet, { title: 'Settings', onClose: () => useUiStore.getState().setSettingsOpen(false), children: null }) : null
+  return open ? (
+    <Sheet title="Settings" onClose={() => useUiStore.getState().setSettingsOpen(false)}>
+      Preferences
+    </Sheet>
+  ) : null
 }
 
 const press = (init: KeyboardEventInit, target: EventTarget = window) =>
@@ -24,12 +28,12 @@ const press = (init: KeyboardEventInit, target: EventTarget = window) =>
 const sheet = () => document.querySelector('[role="dialog"]')
 
 beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Element.prototype.animate = endlessAnimation
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   useUiStore.setState({ settingsOpen: true, paletteOpen: false })
-  act(() => root.render(createElement(App)))
+  act(() => root.render(<App />))
 })
 afterEach(() => {
   act(() => root.unmount())
