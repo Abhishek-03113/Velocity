@@ -6,7 +6,7 @@ export const CHROME_HIDE_MS = 3000
 export const CHROME_EDGE_PX = 48
 
 interface Options {
-  /** Auto-hide applies (paged layout). In scroll layout the chrome is always visible. */
+  /** Auto-hide applies (paged layout, immersive mode). Otherwise, in scroll layout, the chrome is always visible. */
   autoHide: boolean
   /** The book is open: the idle timer only starts then. */
   ready: boolean

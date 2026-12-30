@@ -102,6 +102,8 @@ interface UiState {
   pick: PickSpec | null
   /** A plugin's large panel over the workspace (one at a time). */
   pluginPanel: (PanelSpec & { pluginId: string }) | null
+  /** The tile that fills the window with the app's own bars hidden, while it is focused (see useImmersiveTile). */
+  immersiveTileId: string | null
   alert: AlertSpec | null
   /** Brief status message in the status bar ("Saved", "Exported…") — not a toast. */
   flash: string | null
@@ -124,6 +126,7 @@ interface UiState {
   openPick: (spec: PickSpec) => void
   openPluginPanel: (spec: PanelSpec & { pluginId: string }) => void
   closePluginPanel: () => void
+  setImmersiveTile: (tileId: string | null) => void
   openSettings: (section?: SettingsSection) => void
   setSettingsOpen: (open: boolean) => void
   setShortcutsOpen: (open: boolean) => void
@@ -241,6 +244,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   prompt: null,
   pick: null,
   pluginPanel: null,
+  immersiveTileId: null,
   alert: null,
   flash: null,
   flashTone: 'neutral',
@@ -290,6 +294,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     if (previous && previous.pluginId !== spec.pluginId) previous.onClose?.()
     set({ pluginPanel: spec })
   },
+  setImmersiveTile: (immersiveTileId) => set({ immersiveTileId }),
   closePluginPanel: () => {
     const previous = get().pluginPanel
     set({ pluginPanel: null })

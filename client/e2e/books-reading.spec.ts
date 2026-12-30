@@ -249,6 +249,22 @@ test('EPUB: Paper, page turns by key and tap, no scripts', async ({ page }) => {
   await shot(page, 'books-v2-paper')
 })
 
+test('immersive mode fills the window and Escape leaves it', async ({ page }) => {
+  await page.goto('/')
+  await openBook(page, SAMPLER)
+  await focusReader(page)
+  const sidebar = page.getByText('All Notes').first()
+  await expect(sidebar).toBeVisible()
+
+  await page.keyboard.press('f')
+  await expect(sidebar).toBeHidden()
+  const { width, height } = page.viewportSize()!
+  await expect.poll(async () => reader(page).boundingBox()).toEqual({ x: 0, y: 0, width, height })
+
+  await page.keyboard.press('Escape')
+  await expect(sidebar).toBeVisible()
+})
+
 test('Visual Options and the layout switch keep the place', async ({ page }) => {
   test.setTimeout(150_000)
   await page.goto('/')

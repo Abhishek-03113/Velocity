@@ -18,10 +18,6 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.scroller:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
 /* Paged: swipes and horizontal wheel turn pages, so only vertical panning stays native. */
 .paged {
   touch-action: pan-y pinch-zoom;

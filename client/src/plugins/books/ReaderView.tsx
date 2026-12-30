@@ -15,9 +15,12 @@ import {
 } from 'react'
 import { Icon } from '../../components/Icon'
 import { ContextMenu, type MenuState } from '../../components/ui/ContextMenu'
+import { useImmersiveTile } from '../../hooks/useImmersiveTile'
+import { pluginLeafFor } from '../../lib/tiling'
 import { useLayoutStore } from '../../store/layoutStore'
 import { useUiStore } from '../../store/uiStore'
 import type { PluginContext } from '../types'
+import { READER_VIEW } from './metadata'
 import { loadAppearance, saveAppearance } from './appearance'
 import { flushBookSettings, readBookSettings, saveBookSettings } from './bookSettings'
 import { currentTocIndex, progressLabel, statusParts } from './labels'
@@ -131,6 +134,17 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
   useEffect(() => () => flushBookSettings(book.id), [book.id])
   const colors = useReaderColors(appearance.theme)
   const paged = appearance.layout === 'paginated'
+  const tileId = useLayoutStore((s) => pluginLeafFor(s.root, ctx.id, READER_VIEW, noteId)?.id ?? null)
+  const immersive = useImmersiveTile() === tileId && tileId !== null
+  // Leaving the tile, or closing it, ends immersive mode for good rather than until the tile is focused again.
+  useEffect(() => {
+    if (!immersive) return
+    return () => {
+      if (useUiStore.getState().immersiveTileId === tileId) useUiStore.getState().setImmersiveTile(null)
+    }
+  }, [immersive, tileId])
+  // Paged and immersive reading let the bars fade; plain scroll reading gives them their own space.
+  const floating = paged || immersive
 
   // Where to open: this session's position, this browser's, or the server's, newest wins (spec §6).
   const [start] = useState(() => pickStart(book, ctx.storage.get<StoredPosition>(posKey(book.id)), getSessionPosition(book.id)))
@@ -228,7 +242,7 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
     return () => document.removeEventListener('pointerdown', onDown, true)
   }, [toolbarOpen, setToolbar])
 
-  const chrome = useChrome({ autoHide: paged, ready, hold: drawer || options || !!menu || !!toolbar || !!noteSheet })
+  const chrome = useChrome({ autoHide: floating, ready, hold: drawer || options || !!menu || !!toolbar || !!noteSheet })
 
   const toggleChrome = chrome.toggle
 
@@ -549,14 +563,22 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
     })
   }
 
+  const toggleImmersive = () => {
+    setToolbar(null)
+    useUiStore.getState().setImmersiveTile(immersive ? null : tileId)
+    handleRef.current?.focus()
+  }
+
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (!PAGING_KEYS.has(e.key) && e.key !== 'Escape') chrome.show()
+    if (!PAGING_KEYS.has(e.key) && e.key !== 'Escape' && e.key.toLowerCase() !== 'f') chrome.show()
     if (e.key === 'Escape') {
       if (drawer) {
         e.preventDefault()
         closeDrawer()
       } else if (toolbar) {
         setToolbar(null)
+      } else if (immersive && !options && !menu && !noteSheet && !e.defaultPrevented) {
+        toggleImmersive()
       }
       return
     }
@@ -572,6 +594,10 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
       case 'h':
       case 'H':
         if (!highlightSelectionWithDefaults()) handled = false
+        break
+      case 'f':
+      case 'F':
+        toggleImmersive()
         break
       case 'ArrowRight':
       case 'PageDown':
@@ -629,7 +655,7 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
         if (toolbarRef.current && !(e.target as HTMLElement).closest('[data-testid="selection-toolbar"]')) setToolbar(null)
       }}
     >
-      <div className={`${styles.stage} ${paged ? '' : styles.stageInset}`}>
+      <div className={`${styles.stage} ${floating ? '' : styles.stageInset}`}>
         <div className={styles.surface}>
           {error === null && (
             <Suspense fallback={null}>
@@ -669,7 +695,7 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
         </div>
       </div>
 
-      {paged && !chrome.visible && error === null && (
+      {floating && !chrome.visible && error === null && (
         <>
           <div className={`${styles.edge} ${styles.edgeTop}`} onPointerEnter={chrome.show} aria-hidden="true" />
           <div className={`${styles.edge} ${styles.edgeBottom}`} onPointerEnter={chrome.show} aria-hidden="true" />
@@ -685,7 +711,7 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
 
       <TopBar
         visible={chrome.visible}
-        solid={!paged}
+        solid={!floating}
         hover={chrome.hoverProps}
         chapter={location?.chapter || book.title}
         ready={ready && error === null}
@@ -694,6 +720,7 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
         menuOpen={!!menu}
         bookmarked={bookmarked}
         canBookmark={canEdit}
+        immersive={immersive}
         contentsRef={contentsButton}
         optionsRef={optionsButton}
         notesRef={notesButton}
@@ -708,11 +735,12 @@ function BookReader({ book, noteId, ctx, host }: Props & { book: Book }) {
           setOptions((v) => !v)
         }}
         onNotes={openNotesMenu}
+        onImmersive={toggleImmersive}
       />
       {error === null && (
         <StatusLine
           visible={chrome.visible}
-          solid={!paged}
+          solid={!floating}
           hover={chrome.hoverProps}
           parts={parts}
           progress={progress}

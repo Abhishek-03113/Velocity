@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { COMPACT_QUERY, useMediaQuery } from '../../hooks/useMediaQuery'
+import { useImmersiveTile } from '../../hooks/useImmersiveTile'
 import { NOTE_DRAG_TYPE, TILE_DRAG_TYPE } from '../../lib/groupColors'
 import { contentForNote, primaryLeafFor } from '../../lib/noteViews'
 import { planDrop, zoneAt, type DropPlan, type DropSource, type DropZone } from '../../lib/dropPlan'
@@ -146,7 +147,8 @@ export default function Workspace() {
   // Stable DOM order (creation order) — reordering would detach live editors.
   const ordered = useMemo(() => [...all].sort((a, b) => (a.id < b.id ? -1 : 1)), [all])
 
-  const monocleId = compact ? focusedId : zoomedId
+  const immersiveId = useImmersiveTile()
+  const monocleId = immersiveId ?? (compact ? focusedId : zoomedId)
   const tiled = all.length > 1 && !monocleId
   const strip = sliding && !monocleId
   const stripScroll = strip ? scrollX : 0
@@ -499,7 +501,7 @@ export default function Workspace() {
             style={tileStyle(rect, tiled)}
             data-slot-id={leaf.id}
           >
-            <Tile leaf={leaf} focused={leaf.id === focusedId} tiled={tiled} zoomed={zoomedId === leaf.id} />
+            <Tile leaf={leaf} focused={leaf.id === focusedId} tiled={tiled} zoomed={!immersiveId && zoomedId === leaf.id} />
           </div>
         )
       })}

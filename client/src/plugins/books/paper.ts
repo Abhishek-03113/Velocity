@@ -1,6 +1,6 @@
 /**
- * The "Paper" reader stock (spec §3.2): paper, ink and muted ink derived from the live Velocity tokens, a grain +
- * vignette `background-image`, and highlight fills tuned per stock. Pure: concrete colours come from the
+ * The "Paper" reader stock (spec §3.2): paper, ink and muted ink derived from the live Velocity tokens, a grain
+ * `background-image`, and highlight fills tuned per stock. Pure: concrete colours come from the
  * `PaperTokens` it is given, which resolves `color-mix()` expressions on the real document.
  */
 import { HIGHLIGHT_COLORS, type HighlightColor, type ReaderColors } from './reader/types'
@@ -15,10 +15,9 @@ export const PAPER_STOCK = {
     paperKeep: 55,
     inkTint: '#2b2118',
     inkKeep: 92,
-    /** Grain: speck colour (0..1 rgb), noise alpha, vignette edge colour. */
+    /** Grain: speck colour (0..1 rgb), noise alpha. */
     grainRgb: [0.17, 0.13, 0.09],
     grainAlpha: 0.04,
-    vignette: 'rgba(60, 40, 15, 0.05)',
     highlightAlpha: 0.35,
   },
   dark: {
@@ -28,7 +27,6 @@ export const PAPER_STOCK = {
     inkKeep: 92,
     grainRgb: [1, 0.95, 0.88],
     grainAlpha: 0.06,
-    vignette: 'rgba(0, 0, 0, 0.22)',
     highlightAlpha: 0.3,
   },
   /** Share of ink kept for muted text. */
@@ -68,7 +66,7 @@ export function highlightFills(dark: boolean): Record<HighlightColor, string> {
   >
 }
 
-/** The grain + vignette as one CSS `background-image` value (vignette on top, noise tile below it). */
+/** The paper grain as a CSS `background-image` value. Even across the page: darker edges distract from the text. */
 export function paperBackgroundImage(dark: boolean): string {
   const s = dark ? PAPER_STOCK.dark : PAPER_STOCK.light
   const [r, g, b] = s.grainRgb
@@ -80,8 +78,7 @@ export function paperBackgroundImage(dark: boolean): string {
     `<feTurbulence type='fractalNoise' baseFrequency='${PAPER_STOCK.grainBaseFrequency}' numOctaves='${PAPER_STOCK.grainOctaves}' stitchTiles='stitch'/>` +
     `<feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${k} 0 0 0 0'/></filter>` +
     `<rect width='100%' height='100%' filter='url(#n)'/></svg>`
-  const vignette = `radial-gradient(ellipse at center, transparent 66%, ${s.vignette} 100%)`
-  return `${vignette}, url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
 /** `color-mix` expressions for paper, ink and muted ink. */
