@@ -108,8 +108,8 @@ export const COMMANDS: Command[] = [
     run: () => {
       const { root, focusedId } = useLayoutStore.getState()
       const tile = findLeaf(root, focusedId)
-      // An empty tile has no tab of its own — close the tile instead.
-      if (tile?.content.kind === 'empty' || tile?.content.kind === 'view') return ws.closeTile()
+      // These tiles aren't a note: close the tile, not a note tab.
+      if (tile && ['empty', 'view', 'board'].includes(tile.content.kind)) return ws.closeTile()
       const id = ws.currentNoteId()
       if (id != null) useEditorStore.getState().closeTab(id)
     },

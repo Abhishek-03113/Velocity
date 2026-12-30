@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import {
-  boardLeafFor,
   computeGeometry,
   dwindleDir,
   equalize,
@@ -9,7 +8,6 @@ import {
   leaf,
   leaves,
   neighbor,
-  noteLeafFor,
   remapNote,
   removeLeaf,
   rotateParent,
@@ -75,8 +73,8 @@ interface LayoutState {
   setAspect: (aspect: number) => void
   /** Show a note in the focused tile (or focus the tile already showing it). `raw` forces the editor over a plugin's note view. */
   revealNote: (noteId: number, opts?: { raw?: boolean }) => void
-  toggleBoard: (noteId: number) => void
-  dropNote: (noteId: number) => void
+  /** Close a note's tiles. `keepBoard` leaves its whiteboard open: that tile has a tab of its own. */
+  dropNote: (noteId: number, opts?: { keepBoard?: boolean }) => void
   remapNote: (from: number, to: number) => void
   restore: (isValidNote: (id: number) => boolean) => void
 
@@ -396,26 +394,13 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       })
     },
 
-    toggleBoard: (noteId) => {
-      const { root } = get()
-      const existing = boardLeafFor(root, noteId)
-      if (existing) {
-        if (leaves(root).length === 1) {
-          set({ root: updateLeaf(root, existing.id, () => ({ kind: 'note', noteId, mode: 'edit' })) })
-        } else {
-          get().close(existing.id)
-        }
-        return
-      }
-      const noteLeaf = noteLeafFor(root, noteId)
-      get().split('row', { kind: 'board', noteId }, { targetId: noteLeaf?.id })
-    },
-
-    dropNote: (noteId) => {
+    dropNote: (noteId, opts = {}) => {
       const before = snap()
       let { root } = before
       let columns = before.columns
-      const affected = leaves(root).filter((l) => tileNoteId(l.content) === noteId)
+      const affected = leaves(root).filter(
+        (l) => tileNoteId(l.content) === noteId && !(opts.keepBoard && l.content.kind === 'board'),
+      )
       if (affected.length === 0) return
       const st = strat()
       for (const l of affected) {
@@ -509,6 +494,11 @@ export function visibleNoteIds(root: LayoutNode): number[] {
     if (id != null) ids.add(id)
   }
   return [...ids]
+}
+
+/** Nothing on screen but empty tiles. */
+export function isBlankLayout(root: LayoutNode): boolean {
+  return leaves(root).every((l) => l.content.kind === 'empty')
 }
 
 // Persist layout (per browser — a viewer convenience, not durable data).
