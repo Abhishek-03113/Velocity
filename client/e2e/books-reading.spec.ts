@@ -532,8 +532,8 @@ test('removing a book deletes its note and its highlights note', async ({ page }
   await openShelf(page)
   await expect(cards(page)).toHaveCount(3)
   const withNotes = (await allNotes()).filter((n) => /Velocity Sampler|Long Crossing|PDF Handbook/.test(n.title))
-  // Three books, their notes, and the highlights notes of the ones that were annotated.
-  expect(withNotes.length).toBeGreaterThanOrEqual(5)
+  // A note per book, and a highlights note for the one it was opened for (it is only written on request).
+  expect(withNotes.length).toBeGreaterThanOrEqual(4)
   expect(withNotes.some((n) => n.title.endsWith('— Highlights'))).toBe(true)
 
   for (const card of [SAMPLER, LONG, HANDBOOK]) {

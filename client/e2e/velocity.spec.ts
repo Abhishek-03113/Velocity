@@ -274,11 +274,13 @@ test('tiling: split, launcher, directional focus, swap, zoom, rotate, close', as
 
   // Swap Kyoto with the roadmap
   await page.keyboard.press('Control+Alt+Shift+ArrowLeft')
-  const firstTileText = await tiles(page).evaluateAll((els) => {
-    const sorted = [...els].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
-    return sorted[0]!.textContent ?? ''
-  })
-  expect(firstTileText).toContain('Kyoto')
+  const firstTileText = () =>
+    tiles(page).evaluateAll((els) => {
+      const sorted = [...els].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)
+      return sorted[0]!.textContent ?? ''
+    })
+  // The tiles travel to their new places, so look until they have landed.
+  await expect.poll(firstTileText).toContain('Kyoto')
 
   // Zoom (monocle) and back
   await page.keyboard.press('Control+Alt+Enter')

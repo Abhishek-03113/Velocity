@@ -47,7 +47,11 @@ test('split, zoom and move stay within the layout budget', async ({ page }) => {
   await expect(tiles(page)).toHaveCount(3)
 
   // Slots must not transition layout properties at all.
-  const transition = await page.locator('[data-slot-id]').first().evaluate((el) => getComputedStyle(el).transitionProperty)
+  const transition = await page.locator('[data-slot-id]').first().evaluate((el) => {
+    const s = getComputedStyle(el)
+    // With no transition set, the property still computes to "all", lasting 0s.
+    return s.transitionDuration.split(', ').every((d) => d === '0s') ? 'none' : s.transitionProperty
+  })
   expect(transition).not.toMatch(/\b(left|top|width|height|all)\b/)
 
   const zoom = await layoutsDuring(page, () => page.keyboard.press('Control+Alt+Enter'))
