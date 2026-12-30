@@ -182,7 +182,8 @@ const plugin: VelocityPlugin = {
 
     const exportTex = async (noteId: number) => {
       const { source, wrapped } = standaloneSource(await ctx.notes.content(noteId))
-      ctx.files.download(exportName(ctx.notes.title(noteId), 'tex'), source, 'application/x-tex;charset=utf-8')
+      const saved = await ctx.files.download(exportName(ctx.notes.title(noteId), 'tex'), source, 'application/x-tex;charset=utf-8')
+      if (!saved) return
       ctx.flash(wrapped ? 'Exported .tex (wrapped in an article preamble)' : 'Exported .tex')
     }
 
@@ -199,8 +200,7 @@ const plugin: VelocityPlugin = {
         const { source } = standaloneSource(await ctx.notes.content(noteId))
         const blob = current?.status === 'done' && current.compiledSource === source && current.pdfBlob ? current.pdfBlob : await compile(noteId)
         if (blob) {
-          ctx.files.download(name, blob)
-          ctx.flash(`Exported ${name}`)
+          if (await ctx.files.download(name, blob)) ctx.flash(`Exported ${name}`)
         } else {
           openPreview(noteId)
           setView(noteId, 'pdf')

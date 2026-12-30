@@ -85,7 +85,7 @@ the settings rows. Built-in shortcuts always win over plugin shortcuts.
 | `notes.goToLine(id, line)` | Show the note in its editor with that line selected (e.g. a compiler error) |
 | `views.open / close / isOpen` | A workspace view with no note behind it, from the plugin's `views` (see Workspace views) |
 | `tiles.open / close / toggle / isOpen` | A workspace tile showing one of the plugin's `tiles` views for a note, beside the note's tile |
-| `files.download(name, data, mime?)` | Hand the user a file (`Blob` or string) as a browser download |
+| `files.download(name, data, mime?)` | Hand the user a file (`Blob` or string): a browser download, or a save dialog in the desktop app. Resolves to `false` when the user cancels |
 | `boards.has / exportPng` | Whether the note has a whiteboard; render it to a PNG data URL with Excalidraw |
 | `folders.ensure(name)` | Existing folder (case-insensitive) or a new one |
 | `linkHandler` (instance field, not a ctx member) | Open `velocity://` links clicked in notes (see Links in notes) |

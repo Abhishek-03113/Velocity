@@ -1,0 +1,16 @@
+{
+  "name": "velocity-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "sidecar": "bun scripts/build-sidecar.ts",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../client/public/brand/logo.png",
+    "test:smoke": "bun scripts/smoke.ts"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

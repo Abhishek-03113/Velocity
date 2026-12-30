@@ -206,7 +206,7 @@ export interface PluginContext {
   /** Existing (case-insensitive) or newly created folder id. */
   folders: { ensure(name: string): number }
   /** Hand the user a file to save (a browser download). */
-  files: { download(filename: string, data: Blob | string, mime?: string): void }
+  files: { download(filename: string, data: Blob | string, mime?: string): Promise<boolean> }
   /** Ask the UI to re-read this plugin's note badges (call after their state changes). */
   refreshBadges(): void
 }

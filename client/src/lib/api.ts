@@ -1,7 +1,10 @@
 import type { ApiResponse, Asset } from '../types'
+import { desktopConfig } from './desktop'
 
-/** Configured API origin from env (no trailing slash). Empty ⇒ same-origin / proxy. */
+/** API origin (no trailing slash): the desktop shell's local server, else the one from env. Empty ⇒ same-origin / proxy. */
 export function apiBaseUrl(): string {
+  const desktop = desktopConfig()
+  if (desktop) return desktop.apiBase
   const raw = import.meta.env.VITE_API_URL
   if (typeof raw !== 'string' || !raw.trim()) return ''
   return raw.trim().replace(/\/$/, '')
@@ -52,7 +55,8 @@ export function resolveMediaUrl(href: string): string {
   }
   const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
   // Browser: prefer same-origin /api so docker client (:37801) and vite proxy work.
-  if (typeof window !== 'undefined' && path.startsWith('/api/')) {
+  // The desktop webview has no proxy, so it needs the full URL.
+  if (typeof window !== 'undefined' && path.startsWith('/api/') && !desktopConfig()) {
     return path
   }
   const base = apiBaseUrl()

@@ -11,6 +11,7 @@ import { focusedNoteId, useLayoutStore, type SplitRequest } from '../store/layou
 import { useUiStore } from '../store/uiStore'
 import { focusEditor, getEditor } from './editorRegistry'
 import { displayTitle } from './noteMeta'
+import { saveFile } from './saveFile'
 import { getThemeFamily, variantsFor, type Appearance } from './themes'
 import { findLeaf, leaves, tileNoteId, type Direction } from './tiling'
 import { contentForNote, primaryLeafFor } from './noteViews'
@@ -216,21 +217,14 @@ export function duplicateNote(id: number | null = currentNoteId()) {
   store.setTitle(copyId, `${displayTitle(paste)} copy`)
 }
 
-export function exportMarkdown(id: number | null = currentNoteId()) {
+export async function exportMarkdown(id: number | null = currentNoteId()) {
   if (id == null) return
   const paste = useEditorStore.getState().pastes.find((p) => p.id === id)
   if (!paste) return
   const title = displayTitle(paste)
-  const blob = new Blob([paste.content ?? ''], { type: 'text/markdown;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
   // eslint-disable-next-line no-control-regex -- strip characters invalid in filenames
-  a.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-').slice(0, 120) || 'Note'}.md`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const name = `${title.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '-').slice(0, 120) || 'Note'}.md`
+  if (!(await saveFile(name, paste.content ?? '', 'text/markdown;charset=utf-8'))) return
   useUiStore.getState().showFlash(`Exported “${title}.md”`)
 }
 
