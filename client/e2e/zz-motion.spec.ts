@@ -81,11 +81,11 @@ test('the palette offers recent and suggested commands before the full list', as
   // Only the Enter target carries the ↵ hint.
   await expect(palette(page).getByText('↵')).toHaveCount(1)
 
-  await palette(page).getByRole('option', { name: /Toggle Read Mode/ }).click()
+  await palette(page).getByRole('option', { name: /Split Right/ }).click()
   await expect(palette(page)).toHaveCount(0)
   await page.keyboard.press('Control+Shift+KeyP')
   await expect(palette(page).getByText('Recent', { exact: true })).toBeVisible()
-  await expect(palette(page).getByRole('option').first()).toContainText('Toggle Read Mode')
+  await expect(palette(page).getByRole('option').first()).toContainText('Split Right')
   await shot(page, 'motion-palette-recent')
 
   await palette(page).getByRole('option', { name: /Show all \d+ commands/ }).click()
@@ -96,6 +96,7 @@ test('the palette offers recent and suggested commands before the full list', as
 
 test('a deleted note leaves and the list closes the gap', async ({ page }) => {
   await open(page)
+  await expect(noteRows(page).filter({ hasText: 'Motion Charlie' })).toHaveCount(1)
   const before = await noteRows(page).count()
   await noteRows(page).filter({ hasText: 'Motion Charlie' }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Delete Note…' }).click()
